@@ -179,7 +179,7 @@ export default function LinksList() {
 
                             <div className="flex flex-row space-x-2">
                                 {[...Array(data.pages).keys()].map((page) => (
-                                    <Button key={page} type="button" onClick={() => setPageIndex(page)} variant="secondary" label={page + 1} />
+                                    <Button key={page} type="button" onClick={() => setPageIndex(page + 1)} variant="secondary" label={page + 1} />
                                 ))}
                             </div>
 

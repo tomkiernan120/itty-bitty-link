@@ -134,7 +134,7 @@ export default function LinksList() {
                                 <td className="table-cell text-left px-2 py-2 text-sm before:content-['Title:'] before:md:content-none before:font-bold before:mr-2 before:text-slate-600">{link.title}</td>
                                 <td className="table-cell text-left px-2 py-2 text-sm break-words before:content-['URL:'] before:md:content-none before:font-bold before:mr-2 before:text-slate-600">{link.url}</td>
                                 <td className="table-cell text-left px-2 py-2 text-sm break-words before:content-['Alias:'] before:md:content-none before:font-bold before:mr-2 before:text-slate-600">
-                                    <CopyLink alias={(link as any).linkAlias?.alias || ""} />
+                                    <CopyLink alias={link.alias} />
                                 </td>
                                 <td className="table-cell text-left px-2 py-2 text-sm before:content-['Created:'] before:md:content-none before:font-bold before:mr-2 before:text-slate-600">{new Date(link.createdAt).toLocaleDateString()}</td>
                                 <td className="table-cell text-left px-2 py-2">

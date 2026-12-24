@@ -15,6 +15,9 @@ const fetcher = (url: string) => fetch(url).then((res) => res.json());
 // Matches every cached page of the list, e.g. "/api/links?page=2"
 const isLinksKey = (key: unknown) => typeof key === "string" && key.startsWith("/api/links");
 
+// Each row from /api/links also carries its click count
+type LinkWithClicks = Link & { clickCount: number };
+
 interface PendingDelete {
     ids: string[];
     title: string;
@@ -120,6 +123,7 @@ export default function LinksList() {
                             <th className="table-cell text-left px-2 pb-2">Title</th>
                             <th className="table-cell text-left px-2 pb-2">URL</th>
                             <th className="table-cell text-left px-2 pb-2">Alias</th>
+                            <th className="table-cell text-left px-2 pb-2">Clicks</th>
                             <th className="table-cell text-left px-2 pb-2">Created</th>
                             <th className="table-cell text-left px-2 pb-2">Actions</th>
                         </tr>
@@ -127,13 +131,13 @@ export default function LinksList() {
                     <tbody>
                         {data?.links?.length === 0 && error && (
                             <tr>
-                                <td className="table-cell text-left px-2 py-2" colSpan={5}>Uh, Oh! There was an error!</td>
+                                <td className="table-cell text-left px-2 py-2" colSpan={7}>Uh, Oh! There was an error!</td>
                             </tr>
 
                         )}
                         {data?.links?.length === 0 && isLoading && (
                             <tr>
-                                <td className="table-cell text-left px-2 py-2" colSpan={5}>
+                                <td className="table-cell text-left px-2 py-2" colSpan={7}>
                                     <div className="flex justify-center py-2 pt-4">
                                         <FontAwesomeIcon className="w-6 h-6" icon={faSpinner} spinPulse />
                                     </div>
@@ -141,7 +145,7 @@ export default function LinksList() {
                             </tr>
 
                         )}
-                        {data?.links?.map((link: Link) => (
+                        {data?.links?.map((link: LinkWithClicks) => (
                             <tr key={link.id} className="odd:bg-green-300/5 flex flex-col md:table-row mb-4 md:mb-0 border-b md:border-b pb-4 md:pb-0">
                                 <td className="table-cell text-left px-2 py-2"><input type="checkbox" checked={selected?.includes(link.id)} onChange={() => {
                                     if(selected?.includes(link.id)) {
@@ -156,10 +160,12 @@ export default function LinksList() {
                                 <td className="table-cell text-left px-2 py-2 text-sm break-words before:content-['Alias:'] before:md:content-none before:font-bold before:mr-2 before:text-slate-600">
                                     <CopyLink alias={link.alias} />
                                 </td>
+                                <td className="table-cell text-left px-2 py-2 text-sm before:content-['Clicks:'] before:md:content-none before:font-bold before:mr-2 before:text-slate-600">{link.clickCount}</td>
                                 <td className="table-cell text-left px-2 py-2 text-sm before:content-['Created:'] before:md:content-none before:font-bold before:mr-2 before:text-slate-600">{new Date(link.createdAt).toLocaleDateString()}</td>
                                 <td className="table-cell text-left px-2 py-2">
                                     <div className="flex flex-col md:flex-row gap-2 md:gap-0 justify-end md:justify-start md:space-x-2 before:content-['Actions:'] before:md:content-none before:font-bold before:text-slate-600 before:mb-2">
                                         <Button type="link" href={`/dashboard/edit/${link.id}`} size="small" variant="primary" label="Edit" />
+                                        <Button type="link" href={`/dashboard/stats/${link.id}`} size="small" variant="secondary" label="Stats" />
                                         <Button type="button" onClick={() => setPendingDelete({
                                             ids: [link.id],
                                             title: "Delete this link?",

@@ -12,16 +12,14 @@
   "regions": [
     "iad1"
   ],
+  "schedules": {
+    "click-cleanup": {
+      "schedule": "0 3 * * *",
+      "path": "/api/cron/cleanup",
+      "requestMethod": "GET"
+    }
+  },
   "headers": [
-    {
-      "source": "/r/:id",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=3600, stale-while-revalidate=604800"
-        }
-      ]
-    },
     {
       "source": "/:path*",
       "headers": [

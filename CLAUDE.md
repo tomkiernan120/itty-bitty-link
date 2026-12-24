@@ -49,6 +49,10 @@ The database has two main domain models:
    - Represents a user's saved link (with title, URL, image)
    - `alias` is the unique short code for the link, used by `/r/[id]`; each link has its own alias
 
+3. **LinkClick**: One row per visit to a short link (time, referrer hostname, approximate location, device, browser, OS, bot flag, and a daily visitor hash)
+   - No raw IP address is stored. `visitorHash` is an HMAC of the IP and user agent, keyed with `AUTH_SECRET`, and changes every day
+   - Deleted with the link, and by `/api/cron/cleanup` after 12 months
+
 ### Authentication Flow (src/app/auth.ts)
 
 NextAuth.js is configured with two providers:
@@ -67,12 +71,19 @@ Key customizations:
 - `/` (Intro)
 - `/login` (authentication page with GoogleLoginButton)
 - `/register` (user registration)
-- `/r/[id]` (redirect endpoint to actual URL, looked up by `Link.alias`)
+- `/r/[id]` (route handler: records the click, then redirects to the link's URL; looked up by `Link.alias`; HEAD requests redirect without recording)
+- `/privacy`
+
+Signed-in users are sent from `/`, `/login` and `/register` to `/dashboard` (see `src/utils/redirectIfAuthenticated.ts`).
 
 **Protected Routes** (require authentication):
 - `/dashboard` (main dashboard with LinksList component)
 - `/dashboard/create` (form to create new link)
 - `/dashboard/edit/[id]` (form to edit existing link)
+- `/dashboard/stats/[id]` (click stats for one of the user's links)
+
+**Internal routes:**
+- `/api/cron/cleanup` (GET, scheduled daily by `vercel.json` `schedules`; requires `Authorization: Bearer $CRON_SECRET`)
 
 ### Server Actions (src/app/actions/)
 

@@ -35,11 +35,23 @@ export async function GET(request: Request) {
         }
     });
 
+    // One query for the whole page; bot visits are left out of the count
+    const clicks = await prisma.linkClick.groupBy({
+        by: ['linkId'],
+        where: {
+            linkId: { in: links.map((link) => link.id) },
+            isBot: false,
+        },
+        _count: { _all: true },
+    });
+
+    const clicksByLink = new Map(clicks.map((row) => [row.linkId, row._count._all]));
+
     const numPages = Math.ceil(totalCount / num_per_page);
 
     return Response.json({
         success: true,
-        links: links,
+        links: links.map((link) => ({ ...link, clickCount: clicksByLink.get(link.id) ?? 0 })),
         pages: numPages,
         total: totalCount,
         count: totalCount

@@ -97,6 +97,27 @@ model Link {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clicks LinkClick[]
 
   @@index([userId])
+}
+
+// One row per visit to a short link. No raw IP address is stored.
+model LinkClick {
+  id           String   @id @default(cuid())
+  linkId       String
+  createdAt    DateTime @default(now())
+  visitorHash  String?  // keyed hash of IP + user agent, changes daily
+  referrerHost String?
+  country      String?
+  region       String?
+  city         String?
+  device       String?
+  browser      String?
+  os           String?
+  isBot        Boolean  @default(false)
+  link         Link     @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([linkId, createdAt])
+  @@index([createdAt])
 }

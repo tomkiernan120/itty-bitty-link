@@ -5,7 +5,9 @@ export default function Footer () {
         <div className="container px-8 md:px-0 md:mx-auto">
           <div className="text-white inner flex flex-col text-center md:text-left space-y-3 md:space-y-0 md:flex-row justify-between items-center py-4">
             <p>
-              Copyright &copy; Tom Kiernan {new Date().getFullYear()}
+              Copyright &copy; Tom Kiernan {new Date().getFullYear()} · <Link className="font-semibold text-white hover:text-gray-100" href="/privacy">
+                Privacy
+              </Link>
             </p>
 
             <p>

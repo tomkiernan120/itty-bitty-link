@@ -1,15 +1,25 @@
 "use client";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import useSWR, { mutate } from "swr";
 import { useSession } from "next-auth/react";
 import { faPlus, faSpinner } from "@fortawesome/free-solid-svg-icons";
-import { handleDelete } from "@/app/actions/links"; 
+import { handleDelete } from "@/app/actions/links";
 import Button from "@/components/Button/primary";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Link } from "@prisma/client";
 import CopyLink from "./CopyLink";
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
+
+// Matches every cached page of the list, e.g. "/api/links?page=2"
+const isLinksKey = (key: unknown) => typeof key === "string" && key.startsWith("/api/links");
+
+interface PendingDelete {
+    ids: string[];
+    title: string;
+    message: string;
+}
 
 export default function LinksList() {
     const session = useSession();
@@ -18,6 +28,7 @@ export default function LinksList() {
     const [selected, setSelected] = useState<string[]>([]);
     const [deleteError, setDeleteError] = useState<string | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
 
     const selectAll = () => {
         if(selected?.length === data?.links?.length) {
@@ -31,6 +42,40 @@ export default function LinksList() {
     const { data, error, isLoading } = useSWR(`/api/links?page=${pageIndex}`, session ? fetcher : null);
 
     const isAtLimit = data?.total >= 5;
+
+    // Deleting the last link on a page would leave it empty, so step back a page
+    useEffect(() => {
+        if (data && data.links?.length === 0 && pageIndex > 1) {
+            setPageIndex(pageIndex - 1);
+        }
+    }, [data, pageIndex]);
+
+    const cancelDelete = useCallback(() => setPendingDelete(null), []);
+
+    const runDelete = async (ids: string[]) => {
+        setIsDeleting(true);
+        setDeleteError(null);
+        const deleted: string[] = [];
+
+        try {
+            for (const id of ids) {
+                const result = await handleDelete(id);
+                if (!result.success) {
+                    setDeleteError(result.error);
+                    break;
+                }
+                deleted.push(id);
+            }
+        } catch {
+            setDeleteError("An unexpected error occurred");
+        } finally {
+            // Refresh even after a partial failure so removed links disappear
+            setSelected((current) => current.filter((id) => !deleted.includes(id)));
+            await mutate(isLinksKey, undefined, { revalidate: true });
+            setIsDeleting(false);
+            setPendingDelete(null);
+        }
+    };
 
     return (
         <div className="flex flex-col">
@@ -50,36 +95,11 @@ export default function LinksList() {
 
             <div className="flex flex-row mb-8 justify-end space-x-2">
                 {selected?.length > 0 && (
-                    <Button type="button" label={`Delete (${selected?.length})`} variant="primary" disabled={isDeleting} onClick={() => {
-
-                        const handle = async () => {
-                            if(confirm(`Are you sure you want to delete ${selected?.length} links?`)) {
-                                setIsDeleting(true);
-                                setDeleteError(null);
-                                let hasErrors = false;
-
-                                for (const id of selected) {
-                                    const result = await handleDelete(id);
-                                    if (!result.success) {
-                                        setDeleteError(result.error);
-                                        hasErrors = true;
-                                        break;
-                                    }
-                                }
-
-                                if (!hasErrors) {
-                                    setSelected([]);
-                                    mutate("/api/links");
-                                }
-                                setIsDeleting(false);
-                            }
-                        }
-
-                        handle().catch((e) => {
-                            setDeleteError("An unexpected error occurred");
-                            setIsDeleting(false);
-                        });
-                    }} />
+                    <Button type="button" label={`Delete (${selected?.length})`} variant="primary" disabled={isDeleting} onClick={() => setPendingDelete({
+                        ids: selected,
+                        title: `Delete ${selected.length} ${selected.length === 1 ? "link" : "links"}?`,
+                        message: "They will stop working straight away. This can't be undone.",
+                    })} />
                 )}
 
                 <Button
@@ -109,7 +129,7 @@ export default function LinksList() {
                             <tr>
                                 <td className="table-cell text-left px-2 py-2" colSpan={5}>Uh, Oh! There was an error!</td>
                             </tr>
-                        
+
                         )}
                         {data?.links?.length === 0 && isLoading && (
                             <tr>
@@ -119,7 +139,7 @@ export default function LinksList() {
                                     </div>
                                 </td>
                             </tr>
-                        
+
                         )}
                         {data?.links?.map((link: Link) => (
                             <tr key={link.id} className="odd:bg-green-300/5 flex flex-col md:table-row mb-4 md:mb-0 border-b md:border-b pb-4 md:pb-0">
@@ -140,19 +160,11 @@ export default function LinksList() {
                                 <td className="table-cell text-left px-2 py-2">
                                     <div className="flex flex-col md:flex-row gap-2 md:gap-0 justify-end md:justify-start md:space-x-2 before:content-['Actions:'] before:md:content-none before:font-bold before:text-slate-600 before:mb-2">
                                         <Button type="link" href={`/dashboard/edit/${link.id}`} size="small" variant="primary" label="Edit" />
-                                        <Button type="button" onClick={async () => {
-                                            if(confirm("Are you sure you want to delete this link?")) {
-                                                setIsDeleting(true);
-                                                setDeleteError(null);
-                                                const result = await handleDelete(link.id);
-                                                if (result.success) {
-                                                    mutate("/api/links");
-                                                } else {
-                                                    setDeleteError(result.error);
-                                                }
-                                                setIsDeleting(false);
-                                            }
-                                        }} variant="secondary" size="small" label="Delete" disabled={isDeleting} />
+                                        <Button type="button" onClick={() => setPendingDelete({
+                                            ids: [link.id],
+                                            title: "Delete this link?",
+                                            message: `"${link.title}" will stop working straight away. This can't be undone.`,
+                                        })} variant="secondary" size="small" label="Delete" disabled={isDeleting} />
                                     </div>
                                 </td>
                             </tr>
@@ -164,7 +176,7 @@ export default function LinksList() {
                 {data?.pages > 1 && (
                     <>
                         <Button type="button" disabled={pageIndex <= 1} onClick={() => setPageIndex(pageIndex - 1)} variant="primary" label="Previous" />
-                        
+
                             <div className="flex flex-row space-x-2">
                                 {[...Array(data.pages).keys()].map((page) => (
                                     <Button key={page} type="button" onClick={() => setPageIndex(page)} variant="secondary" label={page + 1} />
@@ -175,6 +187,17 @@ export default function LinksList() {
                     </>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={pendingDelete !== null}
+                title={pendingDelete?.title ?? ""}
+                message={pendingDelete?.message ?? ""}
+                busy={isDeleting}
+                onConfirm={() => {
+                    if (pendingDelete) void runDelete(pendingDelete.ids);
+                }}
+                onCancel={cancelDelete}
+            />
         </div>
     )
 }

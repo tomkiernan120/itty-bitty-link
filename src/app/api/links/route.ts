@@ -22,9 +22,6 @@ export async function GET(request: Request) {
         where: {
             userId: session?.user?.id as string,
         },
-        include: {
-            linkAlias: true,
-        },
         orderBy: {
             createdAt: 'asc',
         },

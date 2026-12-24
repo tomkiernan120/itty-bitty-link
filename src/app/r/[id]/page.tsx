@@ -15,18 +15,15 @@ export default await async function Page({ params
         return null;
     }
 
-    const linkAlias = await prisma.linkAlias.findUnique({
+    const link = await prisma.link.findUnique({
         where: {
             alias: id
-        },
-        include: {
-            links: true
         }
     });
 
-    if(linkAlias) {
+    if(link) {
         // redirect to the link
-        return redirect(linkAlias.links[0].url)
+        return redirect(link.url)
     }
     else {
         // redirect to 404

@@ -55,13 +55,13 @@ export const generateAlias = async (): Promise<string> => {
 
   const alias = Math.random().toString(36).substring(2, 8);
 
-  const linkAlias = await prisma.linkAlias.findUnique({
+  const existing = await prisma.link.findUnique({
     where: {
       alias
     }
   });
 
-  if (linkAlias) {
+  if (existing) {
     return generateAlias();
   }
 
@@ -100,26 +100,11 @@ export const handleCreate = async (formData: FormData): Promise<ActionResult> =>
       return { success: false, error: errorMessage };
     }
 
-    let linkAlias = await prisma.linkAlias.findFirst({
-      where: {
-        url
-      }
-    });
-
-    if (!linkAlias) {
-      linkAlias = await prisma.linkAlias.create({
-        data: {
-          url,
-          alias: await generateAlias()
-        }
-      });
-    }
-
     await prisma.link.create({
       data: {
         title,
         image: null,
-        linkAliasId: linkAlias.id,
+        alias: await generateAlias(),
         url,
         userId: session.user.id as string
       }
@@ -166,31 +151,11 @@ export const handleUpdate = async (formData: FormData): Promise<ActionResult> =>
       return { success: false, error: "Unauthorised" };
     }
 
-    let linkAlias;
-
-    if (url !== link.url) {
-      linkAlias = await prisma.linkAlias.findFirst({
-        where: {
-          url
-        }
-      });
-
-      if (!linkAlias) {
-        linkAlias = await prisma.linkAlias.create({
-          data: {
-            url,
-            alias: await generateAlias()
-          }
-        });
-      }
-    }
-
     await prisma.link.update({
       where: { id },
       data: {
         title,
-        url,
-        linkAliasId: linkAlias?.id
+        url
       }
     });
 

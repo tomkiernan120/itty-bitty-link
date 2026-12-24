@@ -45,10 +45,9 @@ The database has two main domain models:
    - Relations to links they've created
    - NextAuth integration via PrismaAdapter
 
-2. **Link & LinkAlias**: Implements the URL shortening service
-   - **Link**: Represents a user's saved link (with title, URL, image)
-   - **LinkAlias**: The shortened alias for a URL; multiple Links can share one LinkAlias if they point to the same URL (optimization to avoid duplicate short codes)
-   - The `linkAliasId` foreign key connects them
+2. **Link**: Implements the URL shortening service
+   - Represents a user's saved link (with title, URL, image)
+   - `alias` is the unique short code for the link, used by `/r/[id]`; each link has its own alias
 
 ### Authentication Flow (src/app/auth.ts)
 
@@ -68,7 +67,7 @@ Key customizations:
 - `/` (Intro)
 - `/login` (authentication page with GoogleLoginButton)
 - `/register` (user registration)
-- `/r/[id]` (redirect endpoint to actual URL using LinkAlias)
+- `/r/[id]` (redirect endpoint to actual URL, looked up by `Link.alias`)
 
 **Protected Routes** (require authentication):
 - `/dashboard` (main dashboard with LinksList component)
@@ -79,8 +78,8 @@ Key customizations:
 
 **links.ts** - All link CRUD operations as server actions:
 - `generateAlias()`: Recursively generates unique 6+ character random alias
-- `handleCreate()`: Creates new Link + LinkAlias, validates with Zod schema
-- `handleUpdate()`: Updates existing Link, creates new LinkAlias if URL changes
+- `handleCreate()`: Creates new Link with its own alias, validates with Zod schema
+- `handleUpdate()`: Updates existing Link; the alias stays the same when the URL changes
 - `handleDelete()`: Deletes a link
 
 **authentication.ts**: Handles credential and registration logic (referenced in pages)
@@ -115,7 +114,7 @@ Organized by feature with Storybook documentation:
 
 1. **Database Migrations**: Prisma migrations exist in `prisma/migrations/`. Use `npx prisma migrate dev` for schema changes.
 
-2. **LinkAlias Optimization**: The LinkAlias model avoids creating duplicate short codes for the same URL. When creating/updating a link, check if the URL already has an alias before creating a new one.
+2. **Link Aliases**: Every Link has its own unique `alias`. `generateAlias()` checks the Link table for collisions before returning a new code.
 
 3. **Session Management**: The auth session includes `userId` via the session callback. Always check `session?.user?.id` before accessing user-specific data.
 

@@ -1,9 +1,10 @@
 import Intro from "./Intro";
+import { redirectIfAuthenticated } from "@/utils/redirectIfAuthenticated";
 
-// Home page is static - can be cached indefinitely
-export const revalidate = 86400; // 24 hours
+// Depends on the session, so it can't be cached
+export default async function Home() {
+  await redirectIfAuthenticated();
 
-export default function Home() {
   return (
     <main>
       <Intro />
